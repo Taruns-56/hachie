@@ -1,0 +1,29 @@
+{% extends "dispatch/base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/phase4.css' %}">
+<link rel="stylesheet" href="{% static 'css/phase6.css' %}">
+{% endblock %}
+
+{% block content %}
+<div
+  class="stack"
+  id="unit-detail-root"
+  data-unit-id="{{ unit_id }}"
+  data-can-manage-units="{% if user_permissions.can_manage_units %}true{% else %}false{% endif %}"
+>
+  <div class="page-toolbar">
+    <a href="/units/" class="btn btn--secondary btn--sm">&larr; Back to Rescue Units</a>
+    <button type="button" class="btn btn--secondary btn--sm" id="unit-detail-refresh-btn">Refresh</button>
+  </div>
+
+  <div id="unit-detail-state"></div>
+  <div id="unit-detail-content" class="stack" hidden></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/format.js' %}"></script>
+<script src="{% static 'js/unit_detail.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,163 @@
+/* Phase 6 Styles — Rescue Units & Assignments Management */
+
+.tab-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.tab-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.tab-pill:hover {
+  border-color: var(--color-navy-dark);
+  color: var(--color-navy-dark);
+}
+
+.tab-pill.is-active {
+  background-color: var(--color-navy-dark);
+  border-color: var(--color-navy-dark);
+  color: #FFFFFF;
+}
+
+.units-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(190px, 1.8fr) repeat(3, minmax(135px, 1fr)) auto;
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.assignments-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(190px, 1.7fr) repeat(3, minmax(135px, 1fr)) auto;
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.unit-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: var(--space-4);
+}
+
+.fleet-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+.fleet-card--available { border-top: 3px solid var(--color-success); }
+.fleet-card--busy { border-top: 3px solid var(--color-warning); }
+.fleet-card--offline { border-top: 3px solid #8C99A6; }
+.fleet-card--inactive { opacity: 0.78; border-style: dashed; }
+
+.fleet-card__body {
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.fleet-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.fleet-card__title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--color-navy-dark);
+}
+
+.fleet-card__footer {
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-surface-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.action-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.mini-map {
+  width: 100%;
+  height: 320px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+  background-color: #E8EEF3;
+}
+
+.modal--wide {
+  max-width: 620px;
+}
+
+.timeline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.timeline-item {
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-muted-blue);
+  background-color: var(--color-surface-subtle);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+.timeline-item__title {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-navy-dark);
+}
+
+.timeline-item__meta {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  margin-top: 0.15rem;
+}
+
+@media (max-width: 1024px) {
+  .units-filter-bar,
+  .assignments-filter-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .units-filter-bar,
+  .assignments-filter-bar {
+    grid-template-columns: 1fr;
+  }
+}

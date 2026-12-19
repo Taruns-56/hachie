@@ -1,0 +1,156 @@
+{% extends "dispatch/base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/phase4.css' %}">
+<link rel="stylesheet" href="{% static 'css/phase6.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="stack" id="field-reports-root">
+  <div class="page-toolbar">
+    <div class="row">
+      <span class="badge badge--info" id="fr-total-badge">Loading field reports...</span>
+    </div>
+    <div class="row">
+      <button type="button" class="btn btn--primary btn--sm" id="open-fr-modal-btn">+ Submit Observation</button>
+      <button type="button" class="btn btn--secondary btn--sm" id="fr-refresh-btn">Refresh</button>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <section class="card" aria-label="Field report filters">
+    <div class="card__body">
+      <form id="fr-filter-form" class="assignments-filter-bar">
+        <div class="form-group">
+          <label for="fr-q" class="form-label">Search</label>
+          <input type="search" id="fr-q" class="form-control" placeholder="Location, notes, or submitter...">
+        </div>
+        <div class="form-group">
+          <label for="fr-type" class="form-label">Observation Type</label>
+          <select id="fr-type" class="form-control">
+            <option value="">All types</option>
+            <option value="FLOOD_DEPTH">Flood depth estimate</option>
+            <option value="ROAD_OBSTRUCTION">Road obstruction</option>
+            <option value="CASUALTY_UPDATE">Casualty / headcount update</option>
+            <option value="LOCATION_UPDATE">Location update</option>
+            <option value="GENERAL">General observation</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="fr-sos-id" class="form-label">Linked SOS ID</label>
+          <input type="number" id="fr-sos-id" class="form-control" min="1" step="1" placeholder="Any SOS #">
+        </div>
+        <div class="form-group">
+          <label for="fr-blocked" class="form-label">Road Blocked</label>
+          <select id="fr-blocked" class="form-control">
+            <option value="">All</option>
+            <option value="true">Blocked only</option>
+            <option value="false">Passable / not blocked</option>
+          </select>
+        </div>
+        <div class="row" style="gap: 0.5rem;">
+          <button type="submit" class="btn btn--navy">Apply</button>
+          <button type="button" class="btn btn--secondary" id="fr-clear-btn">Clear</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- History Table -->
+  <section class="card">
+    <div id="fr-table-container" class="table-wrap"></div>
+    <div class="card__footer">
+      <div class="pagination-bar" style="width: 100%;">
+        <span class="pagination-bar__info" id="fr-page-info">—</span>
+        <div class="row" style="gap: 0.5rem;">
+          <button type="button" class="btn btn--secondary btn--sm" id="fr-prev-btn" disabled>&larr; Previous</button>
+          <button type="button" class="btn btn--secondary btn--sm" id="fr-next-btn" disabled>Next &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Submit Field Report Modal -->
+<div class="modal-backdrop" id="fr-modal" role="dialog" aria-modal="true" aria-labelledby="fr-modal-title" hidden>
+  <div class="modal modal--wide">
+    <div class="modal__header">
+      <h2 class="modal__title" id="fr-modal-title">Submit Field Observation</h2>
+      <button type="button" class="btn btn--ghost btn--sm" id="fr-modal-x" aria-label="Close modal">&times;</button>
+    </div>
+    <form id="fr-submit-form" novalidate>
+      {% csrf_token %}
+      <div class="modal__body form-stack">
+        <div id="fr-form-alert" class="alert alert--danger" role="alert" hidden></div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="new-fr-type" class="form-label">Observation Type *</label>
+            <select id="new-fr-type" class="form-control" required>
+              <option value="FLOOD_DEPTH">Flood depth estimate</option>
+              <option value="ROAD_OBSTRUCTION">Road obstruction</option>
+              <option value="CASUALTY_UPDATE">Casualty / headcount update</option>
+              <option value="LOCATION_UPDATE">Location update</option>
+              <option value="GENERAL">General observation</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="new-fr-sos" class="form-label">Linked SOS ID (optional)</label>
+            <input type="number" id="new-fr-sos" class="form-control" min="1" step="1" placeholder="e.g. 1">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="new-fr-location" class="form-label">Location name *</label>
+          <input type="text" id="new-fr-location" class="form-control" maxlength="255" placeholder="e.g. Bridge Approach North" required>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="new-fr-lat" class="form-label">Latitude (optional)</label>
+            <input type="number" step="any" id="new-fr-lat" class="form-control" placeholder="e.g. 13.086">
+          </div>
+          <div class="form-group">
+            <label for="new-fr-lon" class="form-label">Longitude (optional)</label>
+            <input type="number" step="any" id="new-fr-lon" class="form-control" placeholder="e.g. 80.268">
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="new-fr-depth" class="form-label">Estimated water depth (cm)</label>
+            <input type="number" min="0" max="1000" step="any" id="new-fr-depth" class="form-control" placeholder="0–1000 cm">
+          </div>
+          <div class="form-group">
+            <label for="new-fr-stranded" class="form-label">Stranded headcount update</label>
+            <input type="number" min="0" max="10000" step="1" id="new-fr-stranded" class="form-control" placeholder="Optional update">
+          </div>
+        </div>
+
+        <label class="checkbox-tile" for="new-fr-blocked">
+          <input type="checkbox" id="new-fr-blocked">
+          <span>
+            <strong style="display:block;color:var(--color-navy-dark);">Road appears blocked / impassable</strong>
+            <span class="text-xs text-muted">Flags this observation for dispatcher review; does not auto-modify the road graph.</span>
+          </span>
+        </label>
+
+        <div class="form-group">
+          <label for="new-fr-notes" class="form-label">Field notes</label>
+          <textarea id="new-fr-notes" class="form-control" rows="3" placeholder="Conditions, debris, current strength, landmarks..."></textarea>
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button type="button" class="btn btn--secondary" id="fr-modal-cancel">Cancel</button>
+        <button type="submit" class="btn btn--primary" id="fr-submit-btn">Submit Report</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/format.js' %}"></script>
+<script src="{% static 'js/field_reports.js' %}"></script>
+{% endblock %}

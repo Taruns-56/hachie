@@ -2,6 +2,7 @@
 from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
+from django.db.models import Q
 
 
 class SOSRequest(models.Model):
@@ -77,6 +78,13 @@ class SOSRequest(models.Model):
     )
 
     reported_at = models.DateTimeField()
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="submitted_sos_requests",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -270,13 +278,89 @@ class Assignment(models.Model):
     baseline_cost = models.FloatField(null=True, blank=True)
     max_route_depth_cm = models.FloatField(null=True, blank=True)
 
+    recommended_unit = models.ForeignKey(
+        RescueUnit,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="recommended_assignments",
+    )
     override_note = models.TextField(blank=True)
+    override_reason = models.TextField(blank=True, default="")
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sos_request"],
+                condition=Q(status__in=["CONFIRMED", "IN_PROGRESS"]),
+                name="unique_active_assignment_per_sos",
+            ),
+            models.UniqueConstraint(
+                fields=["rescue_unit"],
+                condition=Q(status__in=["CONFIRMED", "IN_PROGRESS"]),
+                name="unique_active_assignment_per_unit",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["status", "-created_at"]),
+        ]
+
     def __str__(self):
         return f"Assignment #{self.pk} - SOS #{self.sos_request_id}"
+
+
+class FieldReport(models.Model):
+    class ReportType(models.TextChoices):
+        FLOOD_DEPTH = "FLOOD_DEPTH", "Flood depth estimate"
+        ROAD_OBSTRUCTION = "ROAD_OBSTRUCTION", "Road obstruction"
+        CASUALTY_UPDATE = "CASUALTY_UPDATE", "Casualty or headcount update"
+        LOCATION_UPDATE = "LOCATION_UPDATE", "Location update"
+        GENERAL = "GENERAL", "General observation"
+
+    sos_request = models.ForeignKey(
+        SOSRequest,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="field_reports",
+    )
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="field_reports",
+    )
+    report_type = models.CharField(
+        max_length=20,
+        choices=ReportType.choices,
+        default=ReportType.GENERAL,
+    )
+    location_name = models.CharField(max_length=255)
+    latitude = models.FloatField(null=True, blank=True)
+    longitude = models.FloatField(null=True, blank=True)
+    estimated_water_depth_cm = models.FloatField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+    )
+    stranded_count_update = models.PositiveIntegerField(null=True, blank=True)
+    road_blocked = models.BooleanField(default=False)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["report_type", "-created_at"]),
+        ]
+
+    def __str__(self):
+        return f"FieldReport #{self.pk} ({self.report_type}) - {self.location_name}"
 
 
 class AuditLog(models.Model):
@@ -298,6 +382,10 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["action", "-created_at"]),
+            models.Index(fields=["object_type", "object_id"]),
+        ]
 
     def __str__(self):
         return f"{self.action} - {self.created_at}"

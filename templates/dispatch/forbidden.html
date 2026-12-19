@@ -1,0 +1,19 @@
+{% extends "dispatch/base.html" %}
+
+{% block content %}
+<div class="card">
+  <div class="card__body">
+    <div class="state-panel state-panel--error" role="alert">
+      <div class="state-panel__icon" aria-hidden="true">&#9888;</div>
+      <h2 class="state-panel__title">Access Restricted (HTTP 403)</h2>
+      <p class="state-panel__message">
+        Your current role (<strong>{{ primary_role }}</strong>) does not have permission to open this page.
+        Required role(s): {{ required_roles|join:", " }}.
+      </p>
+      <div class="row" style="margin-top: 0.75rem;">
+        <a href="/" class="btn btn--navy">Return to authorized workspace</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

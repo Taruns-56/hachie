@@ -1,0 +1,30 @@
+{% extends "dispatch/base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/phase4.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="stack" id="sos-detail-root" data-sos-id="{{ sos_id }}">
+  <div class="page-toolbar">
+    <div class="row">
+      <a href="/sos/" class="btn btn--secondary btn--sm">&larr; Back to SOS Management</a>
+    </div>
+    <div class="row">
+      {% if user_permissions.can_view_all_sos %}
+      <a href="/map/?sos_id={{ sos_id }}" class="btn btn--navy btn--sm">View on Flood Map</a>
+      {% endif %}
+      <button type="button" class="btn btn--secondary btn--sm" id="detail-refresh-btn">Refresh</button>
+    </div>
+  </div>
+
+  <div id="detail-state"></div>
+  <div id="detail-content" class="stack" hidden></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/format.js' %}"></script>
+<script src="{% static 'js/sos_detail.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,194 @@
+{% extends "dispatch/base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="{% static 'css/phase4.css' %}">
+<link rel="stylesheet" href="{% static 'css/map.css' %}">
+{% endblock %}
+
+{% block content %}
+<div
+  class="stack"
+  id="flood-map-root"
+  data-initial-sos-id="{{ initial_sos_id }}"
+  data-can-view-routes="{% if user_permissions.can_view_routes %}true{% else %}false{% endif %}"
+  data-can-propose="{% if user_permissions.can_propose_assignment %}true{% else %}false{% endif %}"
+>
+  <div class="alert alert--info" role="note">
+    <div>
+      <strong>Synthetic GIS &amp; Risk-Aware Routing Notice:</strong>
+      Road segments, flood depths, hazard zones, and routes use synthetic demonstration data.
+      Recommendations require human dispatcher verification and are not guaranteed safe navigation.
+    </div>
+  </div>
+
+  <div class="page-toolbar">
+    <div class="row">
+      <span class="badge badge--info" id="map-stats-badge">Loading synthetic map dataset...</span>
+    </div>
+    <div class="row">
+      <button type="button" class="btn btn--secondary btn--sm" id="map-fit-btn">Fit All Data</button>
+      {% if user_permissions.can_view_routes %}
+      <button type="button" class="btn btn--secondary btn--sm" id="map-clear-route-btn">Clear Route</button>
+      {% endif %}
+      <button type="button" class="btn btn--secondary btn--sm" id="map-refresh-btn">Refresh Map</button>
+    </div>
+  </div>
+
+  <div id="map-load-state"></div>
+
+  <div class="map-workspace" id="map-workspace" hidden>
+    <!-- Left Column: Leaflet Canvas + Legend -->
+    <div class="map-panel">
+      <div class="map-canvas-wrap">
+        <div id="flood-map" aria-label="Interactive flood emergency operations map"></div>
+        <div id="map-tile-warning" class="map-tile-warning" hidden>
+          OpenStreetMap tiles unreachable offline — rendering synthetic GIS vectors directly.
+        </div>
+      </div>
+
+      <section class="card" aria-label="Map legend">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Map Legend</h2>
+            <p class="card__subtitle">Use the top-right layer control on the map to toggle individual layers.</p>
+          </div>
+        </div>
+        <div class="card__body">
+          <div class="map-legend">
+            <div class="legend-item">
+              <span class="legend-swatch" style="background:#C94A4A;"></span>
+              <span>Critical SOS (&ge; 75)</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch" style="background:#D96B35;"></span>
+              <span>High SOS (55–74)</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch" style="background:#D89B36;"></span>
+              <span>Medium SOS (35–54)</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch" style="background:#2E8B67;"></span>
+              <span>Low SOS (&lt; 35)</span>
+            </div>
+            <div class="legend-item">
+              <span class="unit-pin unit-pin--available">BOAT / TRUCK</span>
+              <span>Available Rescue Unit</span>
+            </div>
+            <div class="legend-item">
+              <span class="unit-pin unit-pin--busy">BUSY</span>
+              <span>Busy / Offline Unit</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-line" style="background:#52718C;"></span>
+              <span>Passable Road (&le; 15 cm)</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-line" style="background:#D89B36;"></span>
+              <span>Moderate Flood (16–30 cm)</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-line" style="background:#1D4E89;"></span>
+              <span>Deep (&gt; 30 cm · Boat only)</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-line legend-line--blocked"></span>
+              <span>Blocked / Inactive Road</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-line" style="background:#2E8B67;height:5px;"></span>
+              <span>Recommended Risk-Aware Route</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-line legend-line--dashed"></span>
+              <span>Baseline Shortest Route</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Role-appropriate Control & Inspection Drawer -->
+    <aside class="route-panel" aria-label="Map inspection and routing">
+      {% if user_permissions.can_view_routes %}
+      <section class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">SOS Route Recommendation</h2>
+            <p class="card__subtitle">Runs <span class="font-mono">recommend_route()</span> via Dijkstra (human approval required).</p>
+          </div>
+        </div>
+        <div class="card__body form-stack">
+          <div class="form-group">
+            <label for="map-sos-select" class="form-label">Select SOS Request</label>
+            <select id="map-sos-select" class="form-control">
+              <option value="">Choose an SOS request or click a map marker...</option>
+            </select>
+          </div>
+          <div class="row">
+            <button type="button" class="btn btn--primary" id="generate-routes-btn">Generate Routes</button>
+            <a href="#" id="selected-sos-link" class="btn btn--secondary btn--sm" hidden>Open SOS Details</a>
+          </div>
+          <div id="selected-sos-summary"></div>
+        </div>
+      </section>
+
+      <div id="route-status-area"></div>
+
+      <section class="card" id="active-route-card" hidden>
+        <div class="card__header">
+          <div>
+            <h2 class="card__title" id="active-route-title">Route Comparison</h2>
+            <p class="card__subtitle" id="active-route-subtitle">—</p>
+          </div>
+          <span class="badge badge--success" id="active-route-badge">Recommended</span>
+        </div>
+        <div class="card__body stack" style="gap: 1rem;" id="active-route-body"></div>
+      </section>
+
+      <section class="card" id="unit-compare-card" hidden>
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Rescue Unit Suitability &amp; Comparison</h2>
+            <p class="card__subtitle">Compares availability, capacity, vehicle depth limit, and passable routes.</p>
+          </div>
+        </div>
+        <div class="card__body" id="unit-compare-body"></div>
+      </section>
+      {% else %}
+      <section class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Map Feature Inspector</h2>
+            <p class="card__subtitle">Read-only situational awareness view for {{ primary_role }} role.</p>
+          </div>
+          <span class="badge badge--info">Read-Only</span>
+        </div>
+        <div class="card__body stack" style="gap: 1rem;">
+          <div class="alert alert--info">
+            <div>
+              Route generation and assignment proposal controls are restricted to Rescue Coordinators,
+              Dispatchers, and Administrators. Click any marker or road segment on the map to inspect its details.
+            </div>
+          </div>
+          <div id="readonly-inspector">
+            <div class="state-panel state-panel--empty" style="padding: 1.5rem 1rem;">
+              <h3 class="state-panel__title">No map feature selected</h3>
+              <p class="state-panel__message">Select an SOS marker, rescue unit, flood hazard, or road segment on the map.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      {% endif %}
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="{% static 'js/format.js' %}"></script>
+<script src="{% static 'js/map.js' %}"></script>
+{% endblock %}

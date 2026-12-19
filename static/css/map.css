@@ -1,0 +1,282 @@
+/* Phase 5 Styles — Interactive Leaflet Flood Map & Route Comparison */
+
+.map-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(350px, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.map-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.map-canvas-wrap {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  background-color: #E8EEF3;
+  box-shadow: var(--shadow-sm);
+}
+
+#flood-map {
+  width: 100%;
+  height: 580px;
+  z-index: 1;
+}
+
+.map-tile-warning {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  z-index: 500;
+  background-color: rgba(11, 23, 40, 0.9);
+  color: var(--color-cream);
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  border-left: 3px solid var(--color-warning);
+  pointer-events: none;
+}
+
+.map-tile-warning[hidden] {
+  display: none;
+}
+
+/* Custom Leaflet DivIcons */
+.sos-pin {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 2px 6px rgba(11, 23, 40, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.sos-pin--critical { background-color: #C94A4A; }
+.sos-pin--high { background-color: #D96B35; }
+.sos-pin--medium { background-color: #D89B36; color: #0B1728; }
+.sos-pin--low { background-color: #2E8B67; }
+
+.sos-pin--selected {
+  width: 30px;
+  height: 30px;
+  border: 3px solid #0B1728;
+  box-shadow: 0 0 0 4px rgba(217, 107, 53, 0.45);
+}
+
+.unit-pin {
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 6px rgba(11, 23, 40, 0.4);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #FFFFFF;
+}
+
+.unit-pin--available { background-color: #14263D; border-color: #2E8B67; }
+.unit-pin--busy { background-color: #8A5C0E; border-color: #D89B36; }
+.unit-pin--offline { background-color: #5E6B78; border-color: #C5BCAE; }
+
+.route-endpoint-pin {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 6px rgba(11, 23, 40, 0.4);
+  white-space: nowrap;
+}
+
+.route-endpoint-pin--start { background-color: #14263D; }
+.route-endpoint-pin--dest { background-color: #2E8B67; }
+
+/* Legend */
+.map-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: var(--space-3);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.legend-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 0 0 1px rgba(11, 23, 40, 0.25);
+}
+
+.legend-line {
+  width: 24px;
+  height: 4px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.legend-line--dashed {
+  height: 0;
+  border-top: 3px dashed #D96B35;
+}
+
+.legend-line--blocked {
+  height: 0;
+  border-top: 3px dashed #C94A4A;
+}
+
+/* Right Routing / Inspection Panel */
+.route-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.route-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.metric-box {
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.metric-box__label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+
+.metric-box__value {
+  margin-top: 0.2rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--color-navy-dark);
+}
+
+.unit-compare-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.unit-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  background-color: var(--color-surface);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.unit-card.is-selected {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px rgba(217, 107, 53, 0.2);
+}
+
+.unit-card.is-rejected {
+  background-color: var(--color-surface-subtle);
+}
+
+.unit-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.unit-card__title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-navy-dark);
+}
+
+.unit-card__checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+}
+
+.unit-card__reasons {
+  margin: 0.55rem 0 0;
+  padding-left: 1.1rem;
+  font-size: var(--text-xs);
+  color: #8F2C2C;
+}
+
+.unit-card__actions {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.leaflet-popup-content {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  color: #14263D;
+}
+
+.popup-title {
+  font-weight: 700;
+  font-size: 14px;
+  margin-bottom: 4px;
+  color: #0B1728;
+}
+
+.popup-meta {
+  font-size: 12px;
+  color: #43576C;
+  margin-bottom: 6px;
+}
+
+@media (max-width: 1120px) {
+  .map-workspace {
+    grid-template-columns: 1fr;
+  }
+  #flood-map {
+    height: 460px;
+  }
+}
+
+@media (max-width: 560px) {
+  #flood-map {
+    height: 360px;
+  }
+  .route-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+}

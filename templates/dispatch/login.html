@@ -1,0 +1,132 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Sign in — Hachie Flood Response Ops</title>
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/components.css' %}">
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}">
+</head>
+<body class="login-page">
+  <div class="safety-banner" role="note">
+    <span class="safety-banner__tag">Demo Mode</span>
+    <span><strong>SYNTHETIC DEMONSTRATION DATA — NOT FOR REAL EMERGENCY DISPATCH.</strong></span>
+    <span class="safety-banner__text">All rescue recommendations require human verification. Routes are not guaranteed safe.</span>
+  </div>
+
+  <main class="login-shell">
+    <section class="login-hero" aria-label="Platform overview">
+      <svg class="login-hero__grid" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <pattern id="ops-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#F7F4ED" stroke-width="0.8"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#ops-grid)"/>
+        <circle cx="420" cy="180" r="140" fill="none" stroke="#D96B35" stroke-width="2"/>
+        <circle cx="420" cy="180" r="95" fill="none" stroke="#F7F4ED" stroke-width="1"/>
+        <path d="M80 460 L210 380 L340 410 L470 280" fill="none" stroke="#D96B35" stroke-width="2.5" stroke-dasharray="8 6"/>
+      </svg>
+
+      <div class="brand-mark" style="position: relative; z-index: 1;">
+        <span class="brand-mark__badge" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.5 3.5 7v6c0 5.1 3.6 9.5 8.5 10.5 4.9-1 8.5-5.4 8.5-10.5V7L12 2.5Z"></path>
+            <path d="M7.5 14c1.2-.9 2.4-.9 3.6 0s2.4.9 3.6 0 2.4-.9 3.6 0"></path>
+          </svg>
+        </span>
+        <span>
+          <span class="brand-mark__title">HACHIE</span>
+          <span class="brand-mark__sub">CV-P03-014 · Protocol 03</span>
+        </span>
+      </div>
+
+      <div class="login-hero__content">
+        <span class="login-hero__eyebrow">Flood Emergency Coordination</span>
+        <h1 class="login-hero__title">Explainable SOS triage &amp; risk-aware routing.</h1>
+        <p class="login-hero__lead">
+          A human-in-the-loop coordination platform supporting report validation, priority ranking,
+          road-risk evaluation, and auditable rescue unit dispatch.
+        </p>
+        <ul class="login-hero__points">
+          <li><span class="login-hero__dot"></span>Structured validation flags incomplete, duplicate, stale, and low-confidence reports.</li>
+          <li><span class="login-hero__dot"></span>Custom Dijkstra routing excludes blocked roads and respects vehicle water-depth limits.</li>
+          <li><span class="login-hero__dot"></span>Role-based backend permissions enforce dispatcher confirmation and immutable audit logs.</li>
+        </ul>
+      </div>
+
+      <div class="login-hero__footer">
+        This workspace operates strictly on synthetic demonstration data. It is not a live emergency dispatch system or guaranteed-safe navigation tool.
+      </div>
+    </section>
+
+    <section class="login-panel" aria-label="Sign in form">
+      <div class="login-card">
+        <div class="login-card__header">
+          <h2 class="login-card__title">Sign in to Operations</h2>
+          <p class="login-card__subtitle">Use your assigned username or email address to access your role workspace.</p>
+        </div>
+
+        <div id="login-alert" class="alert alert--danger" role="alert" hidden style="margin-bottom: 1rem;"></div>
+
+        <form id="login-form" class="form-stack" method="post" data-next-url="{{ next_url }}" novalidate>
+          {% csrf_token %}
+          <div class="form-group">
+            <label for="login-identifier" class="form-label">Username or email</label>
+            <input
+              type="text"
+              id="login-identifier"
+              name="username"
+              class="form-control"
+              autocomplete="username"
+              placeholder="e.g. coordinator@example.org"
+              required
+            >
+            <span id="login-identifier-error" class="form-error" aria-live="polite"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="login-password" class="form-label">Password</label>
+            <div class="password-field">
+              <input
+                type="password"
+                id="login-password"
+                name="password"
+                class="form-control"
+                autocomplete="current-password"
+                placeholder="Enter your password"
+                required
+              >
+              <button
+                type="button"
+                id="toggle-password"
+                class="password-toggle text-xs"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                Show
+              </button>
+            </div>
+            <span id="login-password-error" class="form-error" aria-live="polite"></span>
+          </div>
+
+          <button type="submit" id="login-submit" class="btn btn--primary btn--block">
+            Sign in
+          </button>
+        </form>
+
+        <div class="login-card__note">
+          Role access is enforced on the server. Contact an Administrator if you need an account or role update.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="{% static 'js/api.js' %}"></script>
+  <script src="{% static 'js/ui.js' %}"></script>
+  <script src="{% static 'js/login.js' %}"></script>
+</body>
+</html>

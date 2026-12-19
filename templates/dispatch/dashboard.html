@@ -1,0 +1,155 @@
+{% extends "dispatch/base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/phase4.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+  <div class="page-toolbar">
+    <div class="row">
+      <span class="badge badge--info" id="dashboard-data-badge">Live Database Metrics (Synthetic Demo)</span>
+      <span class="text-xs text-muted" id="dashboard-updated-at">Loading data...</span>
+    </div>
+    <div class="row">
+      <a href="/sos/submit/" class="btn btn--primary btn--sm">Submit SOS</a>
+      <a href="/sos/" class="btn btn--secondary btn--sm">View All SOS</a>
+      <button type="button" class="btn btn--secondary btn--sm" id="dashboard-refresh-btn">Refresh</button>
+    </div>
+  </div>
+
+  <div id="dashboard-state"></div>
+
+  <div id="dashboard-content" class="stack" hidden>
+    <!-- Live KPI Tiles -->
+    <section class="kpi-grid" aria-label="Operational summary metrics">
+      <div class="kpi-card kpi-card--navy">
+        <span class="kpi-card__label">Total SOS Reports</span>
+        <span class="kpi-card__value" id="kpi-total-sos">0</span>
+        <span class="kpi-card__meta" id="kpi-sos-breakdown">—</span>
+      </div>
+      <div class="kpi-card kpi-card--danger">
+        <span class="kpi-card__label">Critical SOS</span>
+        <span class="kpi-card__value" id="kpi-critical-sos">0</span>
+        <span class="kpi-card__meta" id="kpi-flagged-meta">—</span>
+      </div>
+      <div class="kpi-card kpi-card--success">
+        <span class="kpi-card__label">Rescue Units</span>
+        <span class="kpi-card__value" id="kpi-available-units">0</span>
+        <span class="kpi-card__meta" id="kpi-units-meta">—</span>
+      </div>
+      <div class="kpi-card kpi-card--accent">
+        <span class="kpi-card__label">Assignments</span>
+        <span class="kpi-card__value" id="kpi-active-assignments">0</span>
+        <span class="kpi-card__meta" id="kpi-assignments-meta">—</span>
+      </div>
+      <div class="kpi-card kpi-card--info">
+        <span class="kpi-card__label">Avg Priority Score</span>
+        <span class="kpi-card__value" id="kpi-avg-priority">0.0</span>
+        <span class="kpi-card__meta">Out of 100</span>
+      </div>
+      <div class="kpi-card kpi-card--warning">
+        <span class="kpi-card__label">Avg Unresolved Wait</span>
+        <span class="kpi-card__value" id="kpi-avg-wait">0.0h</span>
+        <span class="kpi-card__meta" id="kpi-hazards-meta">—</span>
+      </div>
+    </section>
+
+    <!-- Distribution Charts -->
+    <section class="two-col-grid">
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Priority Distribution</h2>
+            <p class="card__subtitle">Grouped by explainable priority score tier.</p>
+          </div>
+        </div>
+        <div class="card__body">
+          <div class="bar-list" id="priority-bars"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">SOS Status Breakdown</h2>
+            <p class="card__subtitle">Click any status to filter SOS Management.</p>
+          </div>
+        </div>
+        <div class="card__body">
+          <div class="bar-list" id="status-bars"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Alerts + High-Priority Queue -->
+    <section class="detail-grid">
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Critical &amp; High-Priority SOS</h2>
+            <p class="card__subtitle">Top unresolved requests ranked by score.</p>
+          </div>
+          <a href="/sos/?sort=priority" class="btn btn--ghost btn--sm">Full queue &rarr;</a>
+        </div>
+        <div class="table-wrap" id="high-priority-container"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Operational Alerts</h2>
+            <p class="card__subtitle">Derived from current hazards, blocked roads, and flagged reports.</p>
+          </div>
+        </div>
+        <div class="card__body" id="alerts-container"></div>
+      </div>
+    </section>
+
+    <!-- Recent SOS + Recent Assignments -->
+    <section class="two-col-grid">
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Recent SOS Activity</h2>
+            <p class="card__subtitle">Latest reported requests in the database.</p>
+          </div>
+          <a href="/sos/?sort=newest" class="btn btn--ghost btn--sm">View newest &rarr;</a>
+        </div>
+        <div class="card__body" id="recent-sos-container"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Recent Assignments</h2>
+            <p class="card__subtitle">Latest dispatcher proposals and active rescues.</p>
+          </div>
+          <a href="/assignments/" class="btn btn--ghost btn--sm">Assignments &rarr;</a>
+        </div>
+        <div class="table-wrap" id="recent-assignments-container"></div>
+      </div>
+    </section>
+
+    <!-- Recent Dispatcher / Audit Activity -->
+    <section class="card">
+      <div class="card__header">
+        <div>
+          <h2 class="card__title">Recent System &amp; Dispatcher Activity</h2>
+          <p class="card__subtitle">Latest entries recorded in <span class="font-mono">AuditLog</span>.</p>
+        </div>
+        {% if user_permissions.can_view_audit_logs %}
+        <a href="/audit-logs/" class="btn btn--ghost btn--sm">Audit Logs &rarr;</a>
+        {% endif %}
+      </div>
+      <div class="card__body" id="recent-activity-container"></div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/format.js' %}"></script>
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,141 @@
+{% extends "dispatch/base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/phase4.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+  <div class="page-toolbar">
+    <a href="/sos/" class="btn btn--secondary btn--sm">&larr; Back to SOS Management</a>
+    <span class="badge badge--warning">Reports are validated &amp; flagged — never silently discarded</span>
+  </div>
+
+  <div id="submit-alert" class="alert alert--danger" role="alert" hidden></div>
+  <div id="submit-result" hidden></div>
+
+  <section class="card" id="submit-form-card">
+    <div class="card__header">
+      <div>
+        <h2 class="card__title">Structured Flood SOS Report</h2>
+        <p class="card__subtitle">Submits directly to <span class="font-mono">POST /api/sos/</span> with CSRF protection, validation, and automatic priority scoring.</p>
+      </div>
+    </div>
+    <div class="card__body">
+      <form id="sos-submit-form" class="form-stack" novalidate>
+        {% csrf_token %}
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="sos-location" class="form-label">Location name *</label>
+            <input type="text" id="sos-location" name="location_name" class="form-control" maxlength="255" placeholder="e.g. Near River Colony Gate" required>
+            <span class="form-error" data-error-for="location_name"></span>
+          </div>
+          <div class="form-group">
+            <label for="sos-reported-at" class="form-label">Reported time (optional)</label>
+            <input type="datetime-local" id="sos-reported-at" name="reported_at" class="form-control">
+            <span class="form-hint">Leave blank to use current time. Cannot be in the future.</span>
+            <span class="form-error" data-error-for="reported_at"></span>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="sos-lat" class="form-label">Latitude (-90 to 90) *</label>
+            <input type="number" step="any" id="sos-lat" name="latitude" class="form-control" placeholder="e.g. 13.0860" required>
+            <span class="form-error" data-error-for="latitude"></span>
+          </div>
+          <div class="form-group">
+            <label for="sos-lon" class="form-label">Longitude (-180 to 180) *</label>
+            <input type="number" step="any" id="sos-lon" name="longitude" class="form-control" placeholder="e.g. 80.2680" required>
+            <span class="form-error" data-error-for="longitude"></span>
+          </div>
+        </div>
+
+        <div class="form-grid-4">
+          <div class="form-group">
+            <label for="sos-stranded" class="form-label">Stranded people *</label>
+            <input type="number" id="sos-stranded" name="stranded_count" class="form-control" min="1" max="10000" step="1" value="1" required>
+            <span class="form-error" data-error-for="stranded_count"></span>
+          </div>
+          <div class="form-group">
+            <label for="sos-children" class="form-label">Children</label>
+            <input type="number" id="sos-children" name="children_count" class="form-control" min="0" step="1" value="0">
+            <span class="form-error" data-error-for="children_count"></span>
+          </div>
+          <div class="form-group">
+            <label for="sos-elderly" class="form-label">Elderly</label>
+            <input type="number" id="sos-elderly" name="elderly_count" class="form-control" min="0" step="1" value="0">
+            <span class="form-error" data-error-for="elderly_count"></span>
+          </div>
+          <div class="form-group">
+            <label for="sos-disabled" class="form-label">Disabled</label>
+            <input type="number" id="sos-disabled" name="disabled_count" class="form-control" min="0" step="1" value="0">
+            <span class="form-error" data-error-for="disabled_count"></span>
+          </div>
+        </div>
+        <span class="form-error" data-error-for="vulnerable_total"></span>
+
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="sos-urgency" class="form-label">Declared urgency *</label>
+            <select id="sos-urgency" name="urgency" class="form-control" required>
+              <option value="CRITICAL">Critical (1.00)</option>
+              <option value="HIGH">High (0.75)</option>
+              <option value="MEDIUM" selected>Medium (0.50)</option>
+              <option value="LOW">Low (0.25)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sos-severity" class="form-label">Flood severity *</label>
+            <select id="sos-severity" name="flood_severity" class="form-control" required>
+              <option value="EXTREME">Extreme (1.00)</option>
+              <option value="HIGH">High (0.75)</option>
+              <option value="MODERATE" selected>Moderate (0.50)</option>
+              <option value="LOW">Low (0.25)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sos-confidence" class="form-label">Initial confidence (0–1)</label>
+            <input type="number" id="sos-confidence" name="confidence_score" class="form-control" min="0" max="1" step="0.05" value="0.65">
+            <span class="form-hint">Below 0.50 flags report for review.</span>
+            <span class="form-error" data-error-for="confidence_score"></span>
+          </div>
+        </div>
+
+        <label class="checkbox-tile" for="sos-medical">
+          <input type="checkbox" id="sos-medical" name="medical_urgency">
+          <span>
+            <strong style="display:block;color:var(--color-navy-dark);">Medical emergency involved</strong>
+            <span class="text-xs text-muted">Raises the urgency factor to maximum (1.00) regardless of declared urgency.</span>
+          </span>
+        </label>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="sos-reporter-name" class="form-label">Reporter name</label>
+            <input type="text" id="sos-reporter-name" name="reporter_name" class="form-control" maxlength="120" value="{{ request.user.get_full_name|default:request.user.username }}">
+            <span class="form-hint">Leave blank to use your account name.</span>
+          </div>
+          <div class="form-group">
+            <label for="sos-reporter-phone" class="form-label">Reporter phone</label>
+            <input type="tel" id="sos-reporter-phone" name="reporter_phone" class="form-control" maxlength="20" placeholder="Contact number (optional)">
+            <span class="form-hint">If omitted, report is saved and flagged <em>incomplete</em> for follow-up. Only authorized roles can view phone numbers.</span>
+          </div>
+        </div>
+
+        <div class="row" style="justify-content: flex-end; padding-top: 0.5rem;">
+          <a href="/sos/" class="btn btn--secondary">Cancel</a>
+          <button type="submit" id="sos-submit-btn" class="btn btn--primary">Submit SOS Report</button>
+        </div>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/format.js' %}"></script>
+<script src="{% static 'js/sos_submit.js' %}"></script>
+{% endblock %}

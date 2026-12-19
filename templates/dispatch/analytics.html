@@ -1,0 +1,148 @@
+{% extends "dispatch/base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/phase4.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="stack" id="analytics-root">
+  <div class="alert alert--warning" role="note">
+    <div>
+      <strong>Synthetic Demonstration Statistics:</strong>
+      All charts and KPIs below are computed live from the local SQLite synthetic dataset.
+      They do <strong>not</strong> represent real-world operational measurements.
+    </div>
+  </div>
+
+  <div class="page-toolbar">
+    <div class="row">
+      <span class="badge badge--info" id="analytics-updated-badge">Loading analytics...</span>
+    </div>
+    <div class="row">
+      <a href="/dashboard/" class="btn btn--secondary btn--sm">Overview Dashboard</a>
+      <button type="button" class="btn btn--secondary btn--sm" id="analytics-refresh-btn">Refresh</button>
+    </div>
+  </div>
+
+  <div id="analytics-state"></div>
+
+  <div id="analytics-content" class="stack" hidden>
+    <!-- Primary KPIs -->
+    <section class="kpi-grid" aria-label="Analytics key metrics">
+      <div class="kpi-card kpi-card--navy">
+        <span class="kpi-card__label">Total SOS Reports</span>
+        <span class="kpi-card__value" id="an-total-sos">0</span>
+        <span class="kpi-card__meta" id="an-sos-meta">—</span>
+      </div>
+      <div class="kpi-card kpi-card--warning">
+        <span class="kpi-card__label">Avg Waiting Time</span>
+        <span class="kpi-card__value" id="an-avg-wait">0.0h</span>
+        <span class="kpi-card__meta">Unresolved reports</span>
+      </div>
+      <div class="kpi-card kpi-card--accent">
+        <span class="kpi-card__label">Unit Utilization</span>
+        <span class="kpi-card__value" id="an-utilization">0%</span>
+        <span class="kpi-card__meta" id="an-units-meta">—</span>
+      </div>
+      <div class="kpi-card kpi-card--success">
+        <span class="kpi-card__label">Completion Rate</span>
+        <span class="kpi-card__value" id="an-completion">0%</span>
+        <span class="kpi-card__meta" id="an-assign-meta">—</span>
+      </div>
+      <div class="kpi-card kpi-card--danger">
+        <span class="kpi-card__label">Blocked Roads</span>
+        <span class="kpi-card__value" id="an-blocked-roads">0</span>
+        <span class="kpi-card__meta" id="an-hazards-meta">—</span>
+      </div>
+      <div class="kpi-card kpi-card--info">
+        <span class="kpi-card__label">Field Reports</span>
+        <span class="kpi-card__value" id="an-field-reports">0</span>
+        <span class="kpi-card__meta">Volunteer observations</span>
+      </div>
+    </section>
+
+    <!-- Trends + Priority Distribution -->
+    <section class="two-col-grid">
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">SOS Reporting Age Distribution</h2>
+            <p class="card__subtitle">Count of SOS reports by time elapsed since report.</p>
+          </div>
+        </div>
+        <div class="card__body">
+          <div class="bar-list" id="an-age-bars"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Priority Tier Distribution</h2>
+            <p class="card__subtitle">Explained score tiers (0–100 scale).</p>
+          </div>
+        </div>
+        <div class="card__body">
+          <div class="bar-list" id="an-priority-bars"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Flood Severity + Flagged Distribution -->
+    <section class="two-col-grid">
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Flood Severity Distribution</h2>
+            <p class="card__subtitle">Reports grouped by declared flood severity.</p>
+          </div>
+        </div>
+        <div class="card__body">
+          <div class="bar-list" id="an-severity-bars"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Validation Flag Distribution</h2>
+            <p class="card__subtitle">Quality and credibility flags attached to SOS reports.</p>
+          </div>
+        </div>
+        <div class="card__body" id="an-flags-container"></div>
+      </div>
+    </section>
+
+    <!-- Assignment Lifecycle + Daily Trend Table -->
+    <section class="two-col-grid">
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Assignment Status Breakdown</h2>
+            <p class="card__subtitle">Proposals, active dispatches, completions, and cancellations.</p>
+          </div>
+        </div>
+        <div class="card__body">
+          <div class="bar-list" id="an-assignment-bars"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">SOS Volume by Date</h2>
+            <p class="card__subtitle">Daily synthetic report trend.</p>
+          </div>
+        </div>
+        <div class="table-wrap" id="an-date-table-container"></div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/format.js' %}"></script>
+<script src="{% static 'js/analytics.js' %}"></script>
+{% endblock %}

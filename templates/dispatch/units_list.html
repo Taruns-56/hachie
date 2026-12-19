@@ -1,0 +1,170 @@
+{% extends "dispatch/base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/phase4.css' %}">
+<link rel="stylesheet" href="{% static 'css/phase6.css' %}">
+{% endblock %}
+
+{% block content %}
+<div
+  class="stack"
+  id="units-root"
+  data-can-manage-units="{% if user_permissions.can_manage_units %}true{% else %}false{% endif %}"
+>
+  <div class="page-toolbar">
+    <div class="row">
+      <span class="badge badge--info" id="units-count-badge">Loading fleet...</span>
+    </div>
+    <div class="row">
+      {% if user_permissions.can_manage_units %}
+      <button type="button" class="btn btn--primary btn--sm" id="open-create-unit-btn">+ Add Rescue Unit</button>
+      {% endif %}
+      <button type="button" class="btn btn--secondary btn--sm" id="units-refresh-btn">Refresh</button>
+    </div>
+  </div>
+
+  <!-- Summary KPIs -->
+  <section class="kpi-grid" aria-label="Fleet status summary">
+    <div class="kpi-card kpi-card--navy">
+      <span class="kpi-card__label">Listed Units</span>
+      <span class="kpi-card__value" id="unit-kpi-total">0</span>
+      <span class="kpi-card__meta" id="unit-kpi-capacity">Total capacity: 0</span>
+    </div>
+    <div class="kpi-card kpi-card--success">
+      <span class="kpi-card__label">Available</span>
+      <span class="kpi-card__value" id="unit-kpi-available">0</span>
+      <span class="kpi-card__meta">Ready for assignment</span>
+    </div>
+    <div class="kpi-card kpi-card--warning">
+      <span class="kpi-card__label">Busy</span>
+      <span class="kpi-card__value" id="unit-kpi-busy">0</span>
+      <span class="kpi-card__meta">Currently on active mission</span>
+    </div>
+    <div class="kpi-card kpi-card--info">
+      <span class="kpi-card__label">Offline</span>
+      <span class="kpi-card__value" id="unit-kpi-offline">0</span>
+      <span class="kpi-card__meta" id="unit-kpi-inactive-meta">Excluded from routing</span>
+    </div>
+  </section>
+
+  <!-- Filters -->
+  <section class="card" aria-label="Rescue unit filters">
+    <div class="card__body">
+      <form id="units-filter-form" class="units-filter-bar">
+        <div class="form-group">
+          <label for="units-q" class="form-label">Search</label>
+          <input type="search" id="units-q" class="form-control" placeholder="Unit ID or name...">
+        </div>
+        <div class="form-group">
+          <label for="units-type" class="form-label">Vehicle Type</label>
+          <select id="units-type" class="form-control">
+            <option value="">All types</option>
+            <option value="BOAT">Rescue boat</option>
+            <option value="TRUCK">Rescue truck</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="units-status" class="form-label">Availability</label>
+          <select id="units-status" class="form-control">
+            <option value="">All statuses</option>
+            <option value="AVAILABLE">Available</option>
+            <option value="BUSY">Busy</option>
+            <option value="OFFLINE">Offline</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="units-min-cap" class="form-label">Min Capacity</label>
+          <input type="number" id="units-min-cap" class="form-control" min="1" step="1" placeholder="Any">
+        </div>
+        <div class="row" style="gap: 0.5rem;">
+          <button type="submit" class="btn btn--navy">Apply</button>
+          <button type="button" class="btn btn--secondary" id="units-clear-btn">Clear</button>
+        </div>
+      </form>
+      {% if user_permissions.can_manage_units %}
+      <div style="margin-top: 0.85rem;">
+        <label class="row" style="gap: 0.45rem; width: fit-content; cursor: pointer;">
+          <input type="checkbox" id="units-include-inactive" style="width:16px;height:16px;accent-color:var(--color-accent);">
+          <span class="text-sm">Include deactivated (inactive) rescue units (Administrator view)</span>
+        </label>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Units Container -->
+  <div id="units-container"></div>
+</div>
+
+{% if user_permissions.can_manage_units %}
+<!-- Create Rescue Unit Modal (Administrator Only) -->
+<div class="modal-backdrop" id="create-unit-modal" role="dialog" aria-modal="true" aria-labelledby="create-unit-modal-title" hidden>
+  <div class="modal modal--wide">
+    <div class="modal__header">
+      <h2 class="modal__title" id="create-unit-modal-title">Add Rescue Unit</h2>
+      <button type="button" class="btn btn--ghost btn--sm" id="close-create-unit-x" aria-label="Close modal">&times;</button>
+    </div>
+    <form id="create-unit-form" novalidate>
+      {% csrf_token %}
+      <div class="modal__body form-stack">
+        <div id="create-unit-alert" class="alert alert--danger" role="alert" hidden></div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="new-unit-name" class="form-label">Unit name *</label>
+            <input type="text" id="new-unit-name" class="form-control" maxlength="120" placeholder="e.g. DEMO-Boat-03" required>
+          </div>
+          <div class="form-group">
+            <label for="new-unit-type" class="form-label">Vehicle type *</label>
+            <select id="new-unit-type" class="form-control" required>
+              <option value="BOAT">Rescue boat (BOAT)</option>
+              <option value="TRUCK">Rescue truck (TRUCK)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="new-unit-lat" class="form-label">Latitude (-90 to 90) *</label>
+            <input type="number" step="any" id="new-unit-lat" class="form-control" value="13.085" required>
+          </div>
+          <div class="form-group">
+            <label for="new-unit-lon" class="form-label">Longitude (-180 to 180) *</label>
+            <input type="number" step="any" id="new-unit-lon" class="form-control" value="80.265" required>
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="new-unit-capacity" class="form-label">Capacity *</label>
+            <input type="number" id="new-unit-capacity" class="form-control" min="1" max="1000" value="8" required>
+          </div>
+          <div class="form-group">
+            <label for="new-unit-depth" class="form-label">Max water depth (cm)</label>
+            <input type="number" id="new-unit-depth" class="form-control" min="0" step="1" placeholder="Blank = no limit">
+            <span class="form-hint">Boats typically unlimited; trucks default 30 cm.</span>
+          </div>
+          <div class="form-group">
+            <label for="new-unit-status" class="form-label">Initial status *</label>
+            <select id="new-unit-status" class="form-control">
+              <option value="AVAILABLE">AVAILABLE</option>
+              <option value="OFFLINE">OFFLINE</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button type="button" class="btn btn--secondary" id="cancel-create-unit-btn">Cancel</button>
+        <button type="submit" class="btn btn--primary" id="submit-create-unit-btn">Create Unit</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/format.js' %}"></script>
+<script src="{% static 'js/units.js' %}"></script>
+{% endblock %}

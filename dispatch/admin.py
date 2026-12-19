@@ -7,6 +7,7 @@ from .models import (
     Hazard,
     RescueUnit,
     Assignment,
+    FieldReport,
     AuditLog,
 )
 
@@ -80,11 +81,28 @@ class AssignmentAdmin(admin.ModelAdmin):
         "id",
         "sos_request",
         "rescue_unit",
+        "recommended_unit",
         "status",
         "route_cost",
         "created_at",
     )
     list_filter = ("status",)
+
+
+@admin.register(FieldReport)
+class FieldReportAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "report_type",
+        "location_name",
+        "estimated_water_depth_cm",
+        "road_blocked",
+        "submitted_by",
+        "created_at",
+    )
+    list_filter = ("report_type", "road_blocked")
+    search_fields = ("location_name", "notes")
+    readonly_fields = ("created_at",)
 
 
 @admin.register(AuditLog)
@@ -99,4 +117,21 @@ class AuditLogAdmin(admin.ModelAdmin):
     )
     list_filter = ("action", "object_type")
     search_fields = ("message", "action", "object_type")
-    readonly_fields = ("created_at",)
+    readonly_fields = (
+        "actor",
+        "action",
+        "object_type",
+        "object_id",
+        "message",
+        "metadata",
+        "created_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

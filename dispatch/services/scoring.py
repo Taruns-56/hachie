@@ -1,6 +1,4 @@
 
-from datetime import timedelta
-
 from django.utils import timezone
 
 from dispatch.models import SOSRequest
@@ -110,7 +108,15 @@ def calculate_priority_score(request, now=None, save=True):
 
     now = now or timezone.now()
 
-    urgency = urgency = 1.0 if request.medical_urgency else 0.0
+    # Combined urgency: medical emergencies always score 1.0; otherwise use
+    # the declared urgency level (CRITICAL=1.0, HIGH=0.75, MEDIUM=0.50, LOW=0.25).
+    urgency_level_value = URGENCY_VALUES.get(
+        str(request.urgency or "").upper(), 0.0
+    )
+    urgency = max(
+        1.0 if request.medical_urgency else 0.0,
+        urgency_level_value,
+    )
 
     vulnerability = calculate_vulnerability_score(request)
 
@@ -201,3 +207,114 @@ def recalculate_all_priorities(now=None):
         })
 
     return results
+
+
+FACTOR_LABELS = {
+    "urgency": "urgency / medical need",
+    "vulnerability": "vulnerable people",
+    "headcount": "stranded headcount",
+    "severity": "flood severity",
+    "wait_time": "waiting time",
+    "confidence": "report confidence",
+}
+
+
+def explain_priority_score(request):
+    """
+    Build a human-readable explanation of an SOS request's priority score
+    using its saved score_breakdown (or computing one in memory without saving).
+    """
+    breakdown = request.score_breakdown or {}
+    if not breakdown:
+        computed = calculate_priority_score(request, save=False)
+        breakdown = computed["breakdown"]
+        score = computed["score"]
+    else:
+        score = float(request.priority_score or 0.0)
+
+    ranked_factors = sorted(
+        (
+            {
+                "factor": key,
+                "label": FACTOR_LABELS.get(key, key),
+                "normalized_value": value.get("normalized_value", 0.0),
+                "weight": value.get("weight", PRIORITY_WEIGHTS.get(key, 0.0)),
+                "contribution": value.get("contribution", 0.0),
+            }
+            for key, value in breakdown.items()
+            if isinstance(value, dict)
+        ),
+        key=lambda item: item["contribution"],
+        reverse=True,
+    )
+
+    top_factors = [
+        f"{item['label']} (+{item['contribution']:.1f})"
+        for item in ranked_factors[:3]
+        if item["contribution"] > 0
+    ]
+
+    reasons = []
+    if request.medical_urgency:
+        reasons.append(
+            "Medical emergency reported (urgency factor raised to maximum 1.0)."
+        )
+    elif str(request.urgency or "").upper() in ("CRITICAL", "HIGH"):
+        reasons.append(
+            f"Declared urgency is {request.urgency.upper()} without a medical flag."
+        )
+
+    vulnerable_parts = []
+    if request.children_count:
+        vulnerable_parts.append(f"{request.children_count} children")
+    if request.elderly_count:
+        vulnerable_parts.append(f"{request.elderly_count} elderly")
+    if request.disabled_count:
+        vulnerable_parts.append(f"{request.disabled_count} disabled")
+    if vulnerable_parts:
+        reasons.append(
+            f"Includes vulnerable people: {', '.join(vulnerable_parts)} "
+            f"out of {request.stranded_count} stranded."
+        )
+
+    if str(request.flood_severity or "").upper() in ("EXTREME", "HIGH"):
+        reasons.append(f"Flood severity is rated {request.flood_severity.upper()}.")
+
+    flags = request.validation_flags or []
+    warnings = []
+    if "incomplete" in flags:
+        warnings.append("Report is incomplete and needs coordinator follow-up.")
+    if "stale" in flags:
+        warnings.append("Report is stale (older than threshold); verify current status.")
+    if "low_confidence" in flags:
+        warnings.append("Confidence score is low; corroboration recommended.")
+    if "possible_duplicate" in flags:
+        warnings.append("Flagged as a possible duplicate of another report.")
+    if "unverified" in flags:
+        warnings.append("Report has not been verified yet.")
+
+    if score >= 75:
+        tier = "CRITICAL"
+    elif score >= 55:
+        tier = "HIGH"
+    elif score >= 35:
+        tier = "MEDIUM"
+    else:
+        tier = "LOW"
+
+    if top_factors:
+        summary = (
+            f"Score {score:.2f}/100 ({tier}). Primary drivers: "
+            f"{', '.join(top_factors)}."
+        )
+    else:
+        summary = f"Score {score:.2f}/100 ({tier})."
+
+    return {
+        "score": round(score, 2),
+        "tier": tier,
+        "summary": summary,
+        "top_factors": ranked_factors[:3],
+        "reasons": reasons,
+        "warnings": warnings,
+    }

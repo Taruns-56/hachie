@@ -1,0 +1,82 @@
+{% extends "dispatch/base.html" %}
+
+{% block content %}
+<div class="stack">
+  <div class="alert alert--info" role="status">
+    <div>
+      <strong>Phase 3 Workspace Shell Active.</strong>
+      You are authenticated as <strong>{{ request.user.username }}</strong> ({{ primary_role }}).
+      Shared layout, CSRF-protected session controls, and backend role-based navigation are active.
+      {% if current_module.key != "dashboard" %}
+      The full <strong>{{ current_module.label }}</strong> interface is scheduled for <strong>{{ current_module.phase }}</strong>.
+      {% else %}
+      Live operational overview metrics and SOS management views are scheduled for <strong>Phase 4</strong>.
+      {% endif %}
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="card__header">
+      <div>
+        <h2 class="card__title">Authorized Modules</h2>
+        <p class="card__subtitle">Navigation links shown below are computed from your server-side Django role permissions.</p>
+      </div>
+      <span class="badge badge--success">Session Verified</span>
+    </div>
+    <div class="card__body">
+      <div class="module-grid">
+        {% for mod in authorized_modules %}
+        <a href="{{ mod.url }}" class="module-card">
+          <div class="module-card__top">
+            <span class="module-card__icon" aria-hidden="true">
+              {% include "dispatch/includes/icon.html" with name=mod.icon class="" %}
+            </span>
+            <span class="badge badge--neutral">{{ mod.phase }}</span>
+          </div>
+          <h3 class="module-card__title">{{ mod.label }}</h3>
+          <p class="module-card__desc">{{ mod.description }}</p>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__header">
+      <div>
+        <h2 class="card__title">Active Role Permissions</h2>
+        <p class="card__subtitle">Live permission flags returned by <span class="font-mono">dispatch.services.authz</span>.</p>
+      </div>
+      <div class="row" style="gap: 0.35rem;">
+        {% for role in user_roles %}
+        <span class="badge badge--info">{{ role }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Permission</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for perm_name, allowed in user_permissions.items %}
+          <tr>
+            <td class="font-mono">{{ perm_name }}</td>
+            <td>
+              {% if allowed %}
+              <span class="badge badge--success">Granted</span>
+              {% else %}
+              <span class="badge badge--neutral">Restricted</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
