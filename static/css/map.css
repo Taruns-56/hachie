@@ -25,6 +25,7 @@
 #flood-map {
   width: 100%;
   height: 580px;
+  min-height: 420px;
   z-index: 1;
 }
 

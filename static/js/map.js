@@ -94,10 +94,32 @@
     const osmTiles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap contributors",
+      referrerPolicy: "strict-origin-when-cross-origin",
     });
 
+    const cartoTiles = L.tileLayer(
+      "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+      {
+        maxZoom: 19,
+        subdomains: "abcd",
+        attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+      }
+    );
+
     const tileWarnEl = document.getElementById("map-tile-warning");
+    let osmErrors = 0;
+    let switchedToFallback = false;
     osmTiles.on("tileerror", () => {
+      osmErrors += 1;
+      if (!switchedToFallback && osmErrors >= 2) {
+        switchedToFallback = true;
+        if (map.hasLayer(osmTiles)) map.removeLayer(osmTiles);
+        cartoTiles.addTo(map);
+      } else if (switchedToFallback && tileWarnEl) {
+        tileWarnEl.hidden = false;
+      }
+    });
+    cartoTiles.on("tileerror", () => {
       if (tileWarnEl) tileWarnEl.hidden = false;
     });
     osmTiles.addTo(map);
@@ -114,7 +136,10 @@
     };
 
     appState.layerControl = L.control.layers(
-      { OpenStreetMap: osmTiles },
+      {
+        "OpenStreetMap": osmTiles,
+        "CARTO Street (Fallback)": cartoTiles,
+      },
       {
         "Passable Roads": appState.layers.passableRoads,
         "Blocked / Inactive Roads": appState.layers.blockedRoads,
@@ -905,8 +930,15 @@
       if (!appState.map) {
         initLeafletMap();
       }
-      appState.map.invalidateSize();
       renderMapDataLayers(data);
+      window.setTimeout(() => {
+        if (appState.map) {
+          appState.map.invalidateSize(true);
+          if (!appState.selectedSosId) {
+            fitMapToAllData();
+          }
+        }
+      }, 150);
 
       const blockedCount = (data.edges || []).filter((e) => e.is_blocked || !e.is_active).length;
       statsBadge.textContent =
